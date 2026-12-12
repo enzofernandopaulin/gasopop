@@ -35,6 +35,30 @@ export type Profile = {
   plan: "free" | "premium";
 };
 
+const LOCAL_FAVORITES_KEY = "gasopop:favorites";
+
+function readLocalFavorites(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const value = JSON.parse(localStorage.getItem(LOCAL_FAVORITES_KEY) ?? "[]") as unknown;
+    return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : [];
+  } catch {
+    return [];
+  }
+}
+
+export function toggleLocalFavorite(stationId: string): boolean {
+  const current = readLocalFavorites();
+  const isFavorite = current.includes(stationId);
+  const next = isFavorite ? current.filter((id) => id !== stationId) : [...current, stationId];
+  try {
+    localStorage.setItem(LOCAL_FAVORITES_KEY, JSON.stringify(next));
+  } catch {
+    // Local storage can be unavailable in private browsing.
+  }
+  return !isFavorite;
+}
+
 function haversine(aLat: number, aLng: number, bLat: number, bLng: number) {
   const toRad = (v: number) => (v * Math.PI) / 180;
   const R = 6371;
@@ -158,12 +182,7 @@ export function useProfile(userId: string | undefined) {
 export function useFavorites(userId: string | undefined) {
   return useQuery({
     queryKey: ["favorites", userId],
-    enabled: Boolean(userId),
-    queryFn: async (): Promise<string[]> => {
-      const { data, error } = await supabase.from("favorites").select("station_id");
-      if (error) throw error;
-      return ((data ?? []) as { station_id: string }[]).map((f) => f.station_id);
-    },
+    queryFn: async (): Promise<string[]> => readLocalFavorites(),
   });
 }
 

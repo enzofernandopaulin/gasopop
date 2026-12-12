@@ -20,8 +20,8 @@ import {
   useOsmStations,
   useProfile,
   useReports,
+  toggleLocalFavorite,
 } from "@/hooks/useGasoPop";
-import { supabase } from "@/integrations/supabase/client";
 import type { FuelType } from "@/lib/fuel";
 import { FUEL_LABELS } from "@/lib/fuel";
 import { cn } from "@/lib/utils";
@@ -99,17 +99,7 @@ function Home() {
 
   const toggleFavorite = useMutation({
     mutationFn: async (stationId: string) => {
-      if (!user) throw new Error("Entre na sua conta para favoritar postos.");
-      if ((favorites ?? []).includes(stationId)) {
-        const { error } = await supabase.from("favorites").delete().eq("station_id", stationId);
-        if (error) throw error;
-        return "removed" as const;
-      }
-      const { error } = await supabase
-        .from("favorites")
-        .insert({ user_id: user.id, station_id: stationId });
-      if (error) throw error;
-      return "added" as const;
+      return toggleLocalFavorite(stationId) ? ("added" as const) : ("removed" as const);
     },
     onSuccess: (result) => {
       toast.success(result === "added" ? "Posto favoritado ⭐" : "Removido dos favoritos");
@@ -127,8 +117,12 @@ function Home() {
           agora mesmo.
         </h1>
         <p className="mt-1 text-sm font-semibold text-foreground/70">
-          {geo.status === "granted" ? "Postos perto de você" : geo.status === "manual" ? "Postos perto do local escolhido" : "Aguardando sua localização"} ·{" "}
-          {FUEL_LABELS[activeFuel]}
+          {geo.status === "granted"
+            ? "Postos perto de você"
+            : geo.status === "manual"
+              ? "Postos perto do local escolhido"
+              : "Aguardando sua localização"}{" "}
+          · {FUEL_LABELS[activeFuel]}
         </p>
 
         {cheapest ? (
@@ -208,38 +202,40 @@ function Home() {
                 }
               />
             ) : (
-            <ClientOnly fallback={<Skeleton className="h-full w-full" />}>
-              <Suspense fallback={<Skeleton className="h-full w-full" />}>
-                <StationMap
-                  center={{ lat, lng }}
-                  stations={stations ?? []}
-                  osmStations={osmStations ?? []}
-                  priceFor={priceFor}
-                  cheapestId={cheapest?.id ?? null}
-                  onSelect={(id) => void navigate({ to: "/estacao/$id", params: { id } })}
-                />
-              </Suspense>
-            </ClientOnly>
+              <ClientOnly fallback={<Skeleton className="h-full w-full" />}>
+                <Suspense fallback={<Skeleton className="h-full w-full" />}>
+                  <StationMap
+                    center={{ lat, lng }}
+                    stations={stations ?? []}
+                    osmStations={osmStations ?? []}
+                    priceFor={priceFor}
+                    cheapestId={cheapest?.id ?? null}
+                    onSelect={(id) => void navigate({ to: "/estacao/$id", params: { id } })}
+                  />
+                </Suspense>
+              </ClientOnly>
             )}
           </div>
         ) : null}
 
         <div className="space-y-3 pb-4">
-          {!hasLoc ? null : isLoading
-            ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-32 rounded-3xl" />)
-            : sorted.map((station) => (
-                <StationCard
-                  key={station.id}
-                  station={station}
-                  report={latest.get(`${station.id}:${activeFuel}`)}
-                  otherReports={(reports ?? []).filter(
-                    (r) => r.station_id === station.id && r.fuel_type !== activeFuel,
-                  )}
-                  isFavorite={(favorites ?? []).includes(station.id)}
-                  onToggleFavorite={() => toggleFavorite.mutate(station.id)}
-                  highlight={station.id === cheapest?.id}
-                />
-              ))}
+          {!hasLoc
+            ? null
+            : isLoading
+              ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-32 rounded-3xl" />)
+              : sorted.map((station) => (
+                  <StationCard
+                    key={station.id}
+                    station={station}
+                    report={latest.get(`${station.id}:${activeFuel}`)}
+                    otherReports={(reports ?? []).filter(
+                      (r) => r.station_id === station.id && r.fuel_type !== activeFuel,
+                    )}
+                    isFavorite={(favorites ?? []).includes(station.id)}
+                    onToggleFavorite={() => toggleFavorite.mutate(station.id)}
+                    highlight={station.id === cheapest?.id}
+                  />
+                ))}
         </div>
       </div>
 

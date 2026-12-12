@@ -16,16 +16,10 @@ import {
   useProfile,
   useReports,
   useStation,
+  toggleLocalFavorite,
 } from "@/hooks/useGasoPop";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  BRAND_LABELS,
-  FUEL_LABELS,
-  FUEL_TYPES,
-  formatPrice,
-  isStale,
-  timeAgo,
-} from "@/lib/fuel";
+import { BRAND_LABELS, FUEL_LABELS, FUEL_TYPES, formatPrice, isStale, timeAgo } from "@/lib/fuel";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/estacao/$id")({
@@ -62,19 +56,7 @@ function StationPage() {
   const defaultFuel = profile?.default_fuel_type ?? "gasolina_comum";
 
   const toggleFavorite = useMutation({
-    mutationFn: async () => {
-      if (!user) throw new Error("Entre na sua conta para favoritar postos.");
-      if (isFavorite) {
-        const { error } = await supabase.from("favorites").delete().eq("station_id", id);
-        if (error) throw error;
-        return "removed" as const;
-      }
-      const { error } = await supabase
-        .from("favorites")
-        .insert({ user_id: user.id, station_id: id });
-      if (error) throw error;
-      return "added" as const;
-    },
+    mutationFn: async () => (toggleLocalFavorite(id) ? "added" : "removed"),
     onSuccess: (result) => {
       toast.success(result === "added" ? "Posto favoritado ⭐" : "Removido dos favoritos");
       void queryClient.invalidateQueries({ queryKey: ["favorites"] });
@@ -240,7 +222,10 @@ function StationPage() {
           stationName={station.name}
           defaultFuel={defaultFuel}
           trigger={
-            <Button size="lg" className="h-14 rounded-full px-7 text-base font-extrabold shadow-float">
+            <Button
+              size="lg"
+              className="h-14 rounded-full px-7 text-base font-extrabold shadow-float"
+            >
               <Plus className="mr-1 size-5" strokeWidth={3} /> Reportar preço
             </Button>
           }

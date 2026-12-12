@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Fuel, Home, Heart, Trophy, User, Calculator } from "lucide-react";
+import { Fuel, Home, Heart, Trophy, Calculator } from "lucide-react";
 import type { ReactNode } from "react";
 import { usePriceAlerts } from "@/hooks/usePriceAlerts";
 
@@ -8,7 +8,6 @@ const NAV = [
   { to: "/comparador", label: "Comparar", icon: Calculator },
   { to: "/favoritos", label: "Favoritos", icon: Heart },
   { to: "/ranking", label: "Ranking", icon: Trophy },
-  { to: "/perfil", label: "Perfil", icon: User },
 ] as const;
 
 export function AppShell({

@@ -1,13 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Heart } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { StationCard } from "@/components/StationCard";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAuth } from "@/hooks/useAuth";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import {
   latestByStationFuel,
@@ -15,8 +12,8 @@ import {
   useNearbyStations,
   useProfile,
   useReports,
+  toggleLocalFavorite,
 } from "@/hooks/useGasoPop";
-import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/favoritos")({
   head: () => ({
@@ -37,12 +34,16 @@ export const Route = createFileRoute("/favoritos")({
 });
 
 function Favoritos() {
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const geo = useGeolocation();
-  const { data: profile } = useProfile(user?.id);
-  const { data: favorites, isLoading } = useFavorites(user?.id);
-  const { data: stations } = useNearbyStations(geo.coords?.lat ?? -15.78, geo.coords?.lng ?? -47.93, 3000);
+  const { data: profile } = useProfile(undefined);
+  const { data: favorites, isLoading } = useFavorites(undefined);
+  const { data: stations } = useNearbyStations(
+    geo.coords?.lat ?? 0,
+    geo.coords?.lng ?? 0,
+    3000,
+    Boolean(geo.coords),
+  );
 
   const fuel = profile?.default_fuel_type ?? "gasolina_comum";
   const favStations = useMemo(
@@ -54,8 +55,7 @@ function Favoritos() {
 
   const remove = useMutation({
     mutationFn: async (stationId: string) => {
-      const { error } = await supabase.from("favorites").delete().eq("station_id", stationId);
-      if (error) throw error;
+      toggleLocalFavorite(stationId);
     },
     onSuccess: () => {
       toast.success("Removido dos favoritos");
@@ -71,15 +71,7 @@ function Favoritos() {
         Os lugares onde você costuma abastecer.
       </p>
 
-      {!user ? (
-        <div className="pop-card mt-5 p-6 text-center">
-          <Heart className="mx-auto size-8 text-muted-foreground" />
-          <p className="mt-3 font-display text-lg font-bold">Entre para salvar postos</p>
-          <Button asChild size="lg" className="mt-4 h-13 w-full rounded-2xl font-extrabold">
-            <Link to="/auth">Entrar no GasoPop</Link>
-          </Button>
-        </div>
-      ) : isLoading ? (
+      {isLoading ? (
         <Skeleton className="mt-5 h-32 rounded-3xl" />
       ) : favStations.length === 0 ? (
         <div className="pop-card mt-5 p-6 text-center">
@@ -87,9 +79,9 @@ function Favoritos() {
           <p className="mt-1 text-sm text-muted-foreground">
             Toque no coração de um posto para salvá-lo aqui.
           </p>
-          <Button asChild size="lg" className="mt-4 h-13 w-full rounded-2xl font-extrabold">
-            <Link to="/">Ver postos perto de mim</Link>
-          </Button>
+          <Link to="/" className="mt-4 inline-block text-sm font-extrabold text-primary underline">
+            Ver postos perto de mim
+          </Link>
         </div>
       ) : (
         <div className="mt-5 space-y-3 pb-4">

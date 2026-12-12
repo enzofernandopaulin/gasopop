@@ -1,29 +1,57 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, LocateFixed, MapPin, Search, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useAuth } from "@/hooks/useAuth";
 import type { GeoState } from "@/hooks/useGeolocation";
 import { geocodeAddress } from "@/lib/geocode.functions";
 
 /** Explanation shown BEFORE the native permission popup. */
 export function LocationPrompt({ geo }: { geo: GeoState }) {
+  const geocode = useServerFn(geocodeAddress);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const search = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (query.trim().length < 2) return;
+    setBusy(true);
+    try {
+      geo.setManual(await geocode({ data: { query } }));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível buscar o endereço.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 bg-card p-6 text-center">
       <span className="flex size-16 items-center justify-center rounded-3xl bg-primary text-primary-foreground shadow-pop">
         <MapPin className="size-8" strokeWidth={2.6} />
       </span>
       <div>
-        <p className="font-display text-xl font-extrabold">Onde você está?</p>
+        <p className="font-display text-xl font-extrabold">Onde você mora?</p>
         <p className="mt-1 text-sm font-semibold text-muted-foreground">
-          GasoPop precisa da sua localização para mostrar os postos mais baratos perto de você.
+          Digite sua cidade ou endereço. O local fica salvo somente neste aparelho.
         </p>
       </div>
-      <Button size="lg" className="h-14 rounded-full px-7 text-base font-extrabold" onClick={geo.request}>
-        <LocateFixed className="mr-1 size-5" /> Permitir localização
+      <form onSubmit={search} className="flex w-full max-w-sm gap-2">
+        <Input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Ex.: Campinas, SP"
+          maxLength={160}
+          className="h-12 rounded-2xl bg-background text-left"
+          aria-label="Cidade ou endereço onde você mora"
+        />
+        <Button type="submit" className="h-12 rounded-2xl px-4" disabled={busy}>
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+        </Button>
+      </form>
+      <Button variant="secondary" className="rounded-full font-bold" onClick={geo.request}>
+        <LocateFixed className="mr-1 size-4" /> Usar minha localização atual
       </Button>
     </div>
   );
@@ -40,7 +68,6 @@ export function MapLoading({ text }: { text: string }) {
 
 /** Non-blocking banner for denied / unsupported / manual states. */
 export function LocationFallback({ geo }: { geo: GeoState }) {
-  const { user } = useAuth();
   const geocode = useServerFn(geocodeAddress);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,32 +96,27 @@ export function LocationFallback({ geo }: { geo: GeoState }) {
             : "Sem a sua localização os resultados ficam menos precisos. Digite uma cidade ou endereço:"}
       </p>
 
-      {user ? (
-        <form onSubmit={search} className="flex gap-2">
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ex.: Av. Paulista, São Paulo"
-            maxLength={160}
-            className="h-12 rounded-2xl bg-card"
-          />
-          <Button type="submit" className="h-12 rounded-2xl px-4" disabled={busy}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
-          </Button>
-        </form>
-      ) : (
-        <p className="text-sm font-semibold text-muted-foreground">
-          <Link to="/auth" className="font-extrabold text-primary underline">
-            Entre na sua conta
-          </Link>{" "}
-          para buscar por cidade ou endereço.
-        </p>
-      )}
+      <form onSubmit={search} className="flex gap-2">
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Ex.: Av. Paulista, São Paulo"
+          maxLength={160}
+          className="h-12 rounded-2xl bg-card"
+        />
+        <Button type="submit" className="h-12 rounded-2xl px-4" disabled={busy}>
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+        </Button>
+      </form>
 
       {geo.status !== "unsupported" ? (
         geo.previouslyDenied ? (
           <div>
-            <Button variant="secondary" className="h-11 rounded-full font-bold" onClick={() => setShowHelp((v) => !v)}>
+            <Button
+              variant="secondary"
+              className="h-11 rounded-full font-bold"
+              onClick={() => setShowHelp((v) => !v)}
+            >
               <Settings className="mr-1 size-4" /> Ativar localização
             </Button>
             {showHelp ? (

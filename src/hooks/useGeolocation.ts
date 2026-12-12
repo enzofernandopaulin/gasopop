@@ -58,15 +58,12 @@ export function useGeolocation(): GeoState {
   }, []);
 
   useEffect(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setStatus("unsupported");
-      return;
-    }
     const restoreManual = () => {
       try {
         const raw = localStorage.getItem(MANUAL_KEY);
         if (raw) {
           setCoords(JSON.parse(raw) as GeoCoords);
+          setStatus("manual");
           return true;
         }
       } catch {
@@ -74,6 +71,16 @@ export function useGeolocation(): GeoState {
       }
       return false;
     };
+
+    // The app is location-first by address. Geolocation remains optional and
+    // can be requested later, but the first visit should not depend on it.
+    if (restoreManual()) return;
+
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setStatus("prompt");
+      return;
+    }
+
     const perms = navigator.permissions;
     if (!perms?.query) {
       setStatus("prompt");
@@ -85,7 +92,7 @@ export function useGeolocation(): GeoState {
         if (p.state === "granted") request();
         else if (p.state === "denied") {
           setPreviouslyDenied(true);
-          setStatus(restoreManual() ? "manual" : "denied");
+          setStatus("prompt");
         } else setStatus("prompt");
       })
       .catch(() => setStatus("prompt"));
